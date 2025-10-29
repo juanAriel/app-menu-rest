@@ -8,7 +8,7 @@ const options = [
   { name: "Menús", route: "MenuCliente", icon: Utensils, color: "#FB8C00" },
   { name: "Mesas", route: "Mesas", icon: Table, color: "#F57C00" },
   { name: "Pedidos", route: "Pedidos", icon: ClipboardList, color: "#EF6C00" },
-  // { name: "QR del día", route: "QR", icon: QrCode, color: "#E65100" },
+  { name: "QR menu", route: "QR", icon: QrCode, color: "#E65100" },
 ];
 
 export default function DashboardScreen() {
