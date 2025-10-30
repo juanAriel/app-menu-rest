@@ -8,6 +8,7 @@ import {
   Modal,
   TextInput,
   Switch,
+  Image,
 } from "react-native";
 import {
   collection,
@@ -20,6 +21,8 @@ import {
 import { db } from "../config/firebase";
 import { ALERT_TYPE, Dialog } from "react-native-alert-notification";
 import { PencilIcon, TrashIcon } from "lucide-react-native";
+import ImageSelector from "../components/ImageSelector";
+import { Picker } from "@react-native-picker/picker";
 
 interface Menu {
   id?: string;
@@ -27,6 +30,8 @@ interface Menu {
   descripcion: string;
   precio: string;
   disponible: boolean;
+  imagen?: string;
+  categoria?: string;
 }
 
 export default function MenusScreen() {
@@ -38,6 +43,8 @@ export default function MenusScreen() {
   const [descripcion, setDescripcion] = useState("");
   const [precio, setPrecio] = useState("");
   const [disponible, setDisponible] = useState(true);
+  const [categoria, setCategoria] = useState("");
+  const [imagen, setImagen] = useState<string | null>(null);
 
   useEffect(() => {
     loadMenus();
@@ -53,11 +60,11 @@ export default function MenusScreen() {
   };
 
   const saveMenu = async () => {
-    if (!nombre || !descripcion || !precio) {
+    if (!nombre || !descripcion || !precio || !imagen || !categoria) {
       Dialog.show({
         type: ALERT_TYPE.WARNING,
         title: "Campos incompletos",
-        textBody: "Por favor completa todos los campos.",
+        textBody: "Por favor completa todos los campos e incluye una imagen.",
       });
       return;
     }
@@ -70,6 +77,8 @@ export default function MenusScreen() {
           descripcion,
           precio,
           disponible,
+          imagen,
+          categoria,
         });
         Dialog.show({
           type: ALERT_TYPE.SUCCESS,
@@ -77,12 +86,12 @@ export default function MenusScreen() {
           textBody: "Los cambios fueron guardados correctamente.",
           button: "OK",
           onPressButton: () => {
-          Dialog.hide();
-          setModalVisible(false);
-          setEditingMenu(null);
-          clearForm();
-          loadMenus();
-        },
+            Dialog.hide();
+            setModalVisible(false);
+            setEditingMenu(null);
+            clearForm();
+            loadMenus();
+          },
         });
       } else {
         await addDoc(collection(db, "menus"), {
@@ -90,6 +99,8 @@ export default function MenusScreen() {
           descripcion,
           precio,
           disponible,
+          imagen,
+          categoria,
         });
         Dialog.show({
           type: ALERT_TYPE.SUCCESS,
@@ -118,6 +129,8 @@ export default function MenusScreen() {
     setDescripcion("");
     setPrecio("");
     setDisponible(true);
+    setCategoria("");
+    setImagen(null);
   };
 
   const deleteMenu = async (id?: string) => {
@@ -141,18 +154,23 @@ export default function MenusScreen() {
     setDescripcion(menu.descripcion);
     setPrecio(menu.precio);
     setDisponible(menu.disponible);
+    setCategoria(menu.categoria || "");
+    setImagen(menu.imagen || null);
     setModalVisible(true);
   };
 
   const renderItem = ({ item }: { item: Menu }) => (
     <View style={styles.row}>
       <Text style={[styles.cell, { flex: 2 }]}>{item.nombre}</Text>
-      {/* <Text style={[styles.cell, { flex: 3 }]}>{item.descripcion}</Text> */}
       <Text style={[styles.cell, { flex: 1 }]}>${item.precio}</Text>
       <Text
         style={[
           styles.cell,
-          { flex: 1, color: item.disponible ? "green" : "red", fontWeight: "bold" },
+          {
+            flex: 1,
+            color: item.disponible ? "green" : "red",
+            fontWeight: "bold",
+          },
         ]}
       >
         {item.disponible ? "Sí" : "No"}
@@ -180,7 +198,6 @@ export default function MenusScreen() {
 
       <View style={styles.header}>
         <Text style={[styles.headerText, { flex: 2 }]}>Nombre</Text>
-        {/* <Text style={[styles.headerText, { flex: 3 }]}>Descripción</Text> */}
         <Text style={[styles.headerText, { flex: 1 }]}>Precio</Text>
         <Text style={[styles.headerText, { flex: 1 }]}>Disp.</Text>
         <Text style={[styles.headerText, { flex: 2 }]}>Acción</Text>
@@ -199,7 +216,6 @@ export default function MenusScreen() {
         <Text style={styles.addButtonText}>AGREGAR PLATO</Text>
       </TouchableOpacity>
 
-      {/* MODAL */}
       <Modal visible={modalVisible} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContainer}>
@@ -226,10 +242,37 @@ export default function MenusScreen() {
               keyboardType="numeric"
               style={styles.input}
             />
+            <View style={styles.pickerContainer}>
+              <Picker
+                selectedValue={categoria}
+                onValueChange={(itemValue) => setCategoria(itemValue)}
+                style={styles.picker}
+                dropdownIconColor="#555"
+              >
+                <Picker.Item label="Comida" value="comida" />
+                <Picker.Item label="Bebida" value="bebida" />
+                <Picker.Item label="Postres" value="postres" />
+              </Picker>
+            </View>
 
-            {/* Switch de disponibilidad */}
+            <ImageSelector onSelect={(url) => setImagen(url)} />
+
+            {imagen && (
+              <Image
+                source={{ uri: imagen }}
+                style={{
+                  width: 200,
+                  height: 200,
+                  marginTop: 10,
+                  borderRadius: 10,
+                }}
+              />
+            )}
+
             <View style={styles.switchContainer}>
-              <Text style={{ fontWeight: "bold", color: "#333" }}>Disponible:</Text>
+              <Text style={{ fontWeight: "bold", color: "#333" }}>
+                Disponible:
+              </Text>
               <Switch
                 value={disponible}
                 onValueChange={setDisponible}
@@ -266,7 +309,6 @@ export default function MenusScreen() {
   );
 }
 
-// 🎨 Estilos
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -296,6 +338,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     marginBottom: 8,
     elevation: 2,
+    alignItems: "center",
   },
   cell: { textAlign: "center", alignSelf: "center" },
   editButton: {
@@ -361,4 +404,29 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   modalButtonText: { color: "#fff", fontWeight: "bold" },
+  imagePicker: {
+    backgroundColor: "#FF7043",
+    padding: 10,
+    borderRadius: 8,
+    marginBottom: 10,
+  },
+  preview: {
+    width: 100,
+    height: 100,
+    borderRadius: 8,
+    marginBottom: 10,
+  },
+  pickerContainer: {
+    width: "100%",
+    borderWidth: 1,
+    borderColor: "#ccc",
+    borderRadius: 8,
+    marginBottom: 12,
+    backgroundColor: "#fff",
+    overflow: "hidden",
+  },
+
+  picker: {
+    color: "#333",
+  },
 });

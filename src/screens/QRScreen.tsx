@@ -1,22 +1,15 @@
 import React, { useRef } from "react";
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  Alert,
-} from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet, Alert } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 
 export default function QRScreen() {
   const qrRef = useRef<any>(null);
-  const menuDelDia = "https://menuqr.app/menu/dia123";
+  const menuDelDia = "http://192.168.1.22:3000";
 
   const handleGeneratePDF = async () => {
     try {
-      // Generamos el código QR en base64 (imagen incrustada)
       const qrData = await new Promise<string>((resolve, reject) => {
         qrRef.current?.toDataURL((data: string) => {
           if (data) resolve(data);
@@ -24,7 +17,6 @@ export default function QRScreen() {
         });
       });
 
-      // Estructura HTML del PDF
       const html = `
         <html>
           <body style="text-align: center; font-family: Arial; padding: 40px;">
@@ -36,10 +28,8 @@ export default function QRScreen() {
         </html>
       `;
 
-      // Generar el PDF
       const { uri } = await Print.printToFileAsync({ html });
 
-      // Compartir el PDF
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(uri);
       } else {
