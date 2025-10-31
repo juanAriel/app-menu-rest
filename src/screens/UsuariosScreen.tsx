@@ -16,19 +16,18 @@ import {
   deleteDoc,
   doc,
 } from "firebase/firestore";
-import { db } from "../config/firebase";
-import {
-  ALERT_TYPE,
-  Dialog,
-  AlertNotificationRoot,
-} from "react-native-alert-notification";
+import { auth, db } from "../config/firebase";
+import { ALERT_TYPE, Dialog } from "react-native-alert-notification";
 import { PencilIcon, TrashIcon } from "lucide-react-native";
-
+import { createUserWithEmailAndPassword } from "firebase/auth";
+import { Picker } from "@react-native-picker/picker";
 
 interface User {
   id?: string;
   name: string;
   role: string;
+  email: string;
+  phone: string;
 }
 
 export default function UsuariosScreen() {
@@ -37,8 +36,10 @@ export default function UsuariosScreen() {
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
 
-  // Cargar usuarios
   useEffect(() => {
     loadUsers();
   }, []);
@@ -52,10 +53,17 @@ export default function UsuariosScreen() {
     setUsers(userList);
   };
 
-  // Guardar nuevo o editar existente
+  const resetForm = () => {
+    setName("");
+    setRole("");
+    setEmail("");
+    setPhone("");
+    setPassword("");
+    setEditingUser(null);
+  };
+
   const saveUser = async () => {
-    if (!name || !role) {
-      console.log("test role");
+    if (!name || !role || (!editingUser && (!email || !phone || !password))) {
       Dialog.show({
         type: ALERT_TYPE.WARNING,
         title: "Campos vacíos",
@@ -66,9 +74,8 @@ export default function UsuariosScreen() {
 
     try {
       if (editingUser) {
-        // Editar usuario existente
         const ref = doc(db, "usuarios", editingUser.id!);
-        await updateDoc(ref, { name, role });
+        await updateDoc(ref, { name, role, phone });
         Dialog.show({
           type: ALERT_TYPE.SUCCESS,
           title: "Usuario actualizado",
@@ -80,8 +87,21 @@ export default function UsuariosScreen() {
           },
         });
       } else {
-        // Crear nuevo usuario
-        await addDoc(collection(db, "usuarios"), { name, role });
+        const userCredential = await createUserWithEmailAndPassword(
+          auth,
+          email,
+          password
+        );
+        const user = userCredential.user;
+
+        await addDoc(collection(db, "usuarios"), {
+          uid: user.uid,
+          name,
+          role,
+          email,
+          phone,
+        });
+
         Dialog.show({
           type: ALERT_TYPE.SUCCESS,
           title: "Usuario creado",
@@ -90,18 +110,14 @@ export default function UsuariosScreen() {
           onPressButton: () => {
             Dialog.hide();
             setModalVisible(false);
-            setEditingUser(null);
-            setName("");
-            setRole("");
+            resetForm();
             loadUsers();
           },
         });
       }
 
       setModalVisible(false);
-      setEditingUser(null);
-      setName("");
-      setRole("");
+      resetForm();
       loadUsers();
     } catch (error) {
       Dialog.show({
@@ -112,18 +128,16 @@ export default function UsuariosScreen() {
     }
   };
 
-  // Eliminar usuario con confirmación
   const deleteUser = async (id?: string) => {
     if (!id) return;
     Dialog.show({
       type: ALERT_TYPE.WARNING,
       title: "Confirmar para eliminar",
-      textBody: "Usted estas seguro que quiere eliminar el usuario.",
+      textBody: "¿Estás seguro de eliminar este usuario?",
       button: "Eliminar",
       onPressButton: async () => {
         await deleteDoc(doc(db, "usuarios", id));
         Dialog.hide();
-        setModalVisible(false);
         loadUsers();
       },
     });
@@ -133,6 +147,14 @@ export default function UsuariosScreen() {
     setEditingUser(user);
     setName(user.name);
     setRole(user.role);
+    setEmail(user.email);
+    setPhone(user.phone);
+    setPassword("");
+    setModalVisible(true);
+  };
+
+  const openAddModal = () => {
+    resetForm();
     setModalVisible(true);
   };
 
@@ -150,15 +172,13 @@ export default function UsuariosScreen() {
           onPress={() => openEditModal(item)}
           style={styles.editButton}
         >
-          <PencilIcon size={20} color="white"/>
-          {/* <Text style={styles.editButtonText}>EDIT</Text> */}
+          <PencilIcon size={20} color="white" />
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => deleteUser(item.id)}
           style={styles.deleteButton}
         >
           <TrashIcon size={20} color="white" />
-          {/* <Text style={styles.deleteButtonText}>X</Text> */}
         </TouchableOpacity>
       </View>
     </View>
@@ -166,12 +186,12 @@ export default function UsuariosScreen() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>USERS</Text>
+      <Text style={styles.title}>USUARIOS</Text>
 
       <View style={styles.header}>
-        <Text style={[styles.headerText, { flex: 2 }]}>Name</Text>
-        <Text style={[styles.headerText, { flex: 2 }]}>Role</Text>
-        <Text style={[styles.headerText, { flex: 2 }]}>Action</Text>
+        <Text style={[styles.headerText, { flex: 2 }]}>Nombre</Text>
+        <Text style={[styles.headerText, { flex: 2 }]}>Rol</Text>
+        <Text style={[styles.headerText, { flex: 2 }]}>Acción</Text>
       </View>
 
       <FlatList
@@ -180,14 +200,10 @@ export default function UsuariosScreen() {
         renderItem={renderItem}
       />
 
-      <TouchableOpacity
-        style={styles.addButton}
-        onPress={() => setModalVisible(true)}
-      >
-        <Text style={styles.addButtonText}>ADD USER</Text>
+      <TouchableOpacity style={styles.addButton} onPress={openAddModal}>
+        <Text style={styles.addButtonText}>AGREGAR USUARIO</Text>
       </TouchableOpacity>
 
-      {/* Modal para crear/editar */}
       <Modal
         visible={modalVisible}
         transparent
@@ -199,18 +215,59 @@ export default function UsuariosScreen() {
             <Text style={styles.modalTitle}>
               {editingUser ? "Editar Usuario" : "Agregar Usuario"}
             </Text>
+
             <TextInput
               placeholder="Nombre"
               value={name}
               onChangeText={setName}
               style={styles.input}
             />
+            <View style={styles.pickerContainer}>
+              <Picker
+                selectedValue={role}
+                onValueChange={(itemValue) => setRole(itemValue)}
+                style={styles.picker}
+                dropdownIconColor="#555"
+              >
+                <Picker.Item label="Admin" value="admin" />
+                <Picker.Item label="Mesero" value="mesero" />
+                <Picker.Item label="Cajero" value="cajero" />
+              </Picker>
+            </View>
+
+            {!editingUser && (
+              <TextInput
+                placeholder="Correo"
+                value={email}
+                onChangeText={setEmail}
+                style={styles.input}
+              />
+            )}
+            {editingUser && (
+              <TextInput
+                placeholder="Correo"
+                value={email}
+                editable={false}
+                style={[styles.input, { backgroundColor: "#eee" }]}
+              />
+            )}
+
             <TextInput
-              placeholder="Rol (Admin, Mesero...)"
-              value={role}
-              onChangeText={setRole}
+              placeholder="Celular"
+              value={phone}
+              onChangeText={setPhone}
               style={styles.input}
             />
+            {!editingUser && (
+              <TextInput
+                placeholder="Contraseña"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+                style={styles.input}
+              />
+            )}
+
             <View style={styles.modalButtons}>
               <TouchableOpacity
                 style={[styles.modalButton, { backgroundColor: "#FF7043" }]}
@@ -220,11 +277,12 @@ export default function UsuariosScreen() {
                   {editingUser ? "Actualizar" : "Guardar"}
                 </Text>
               </TouchableOpacity>
+
               <TouchableOpacity
                 style={[styles.modalButton, { backgroundColor: "#aaa" }]}
                 onPress={() => {
                   setModalVisible(false);
-                  setEditingUser(null);
+                  resetForm();
                 }}
               >
                 <Text style={styles.modalButtonText}>Cancelar</Text>
@@ -352,5 +410,18 @@ const styles = StyleSheet.create({
   modalButtonText: {
     color: "#fff",
     fontWeight: "bold",
+  },
+  pickerContainer: {
+    width: "100%",
+    borderWidth: 1,
+    borderColor: "#ccc",
+    borderRadius: 8,
+    marginBottom: 12,
+    backgroundColor: "#fff",
+    overflow: "hidden",
+  },
+
+  picker: {
+    color: "#333",
   },
 });

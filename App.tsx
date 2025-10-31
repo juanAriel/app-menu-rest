@@ -4,16 +4,19 @@ import { NavigationContainer } from "@react-navigation/native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import AppNavigator from "./src/navigation/AppNavigator";
 import { AlertNotificationRoot } from "react-native-alert-notification";
+import { UserProvider } from "./src/context/UserContext";
 
 export default function App() {
   return (
-    <AlertNotificationRoot>
-      <SafeAreaProvider>
-        <NavigationContainer>
-          <AppNavigator />
-        </NavigationContainer>
-      </SafeAreaProvider>
-    </AlertNotificationRoot>
+    <UserProvider>
+      <AlertNotificationRoot>
+        <SafeAreaProvider>
+          <NavigationContainer>
+            <AppNavigator />
+          </NavigationContainer>
+        </SafeAreaProvider>
+      </AlertNotificationRoot>
+    </UserProvider>
   );
 }
 

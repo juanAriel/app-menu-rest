@@ -2,24 +2,33 @@ import React from "react";
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { User, Utensils, Table, ClipboardList, QrCode } from "lucide-react-native";
+import { useUser } from "../context/UserContext"; // 👈 importar el contexto
 
-const options = [
-  { name: "Usuarios", route: "Usuarios", icon: User, color: "#FFA726" },
-  { name: "Menús", route: "MenuCliente", icon: Utensils, color: "#FB8C00" },
-  { name: "Mesas", route: "Mesas", icon: Table, color: "#F57C00" },
-  { name: "Pedidos", route: "Pedidos", icon: ClipboardList, color: "#EF6C00" },
-  { name: "QR menu", route: "QR", icon: QrCode, color: "#E65100" },
+const allOptions = [
+  { name: "Usuarios", route: "Usuarios", icon: User, color: "#FFA726", roles: ["admin"] },
+  { name: "Menús", route: "MenuCliente", icon: Utensils, color: "#FB8C00", roles: ["admin"] },
+  { name: "Mesas", route: "Mesas", icon: Table, color: "#F57C00", roles: ["admin"] },
+  { name: "Pedidos", route: "Pedidos", icon: ClipboardList, color: "#EF6C00", roles: ["admin", "mesero"] },
+  { name: "QR menu", route: "QR", icon: QrCode, color: "#E65100", roles: ["admin", "mesero"] },
 ];
 
 export default function DashboardScreen() {
   const navigation = useNavigation();
+  const { user } = useUser();
+
+  console.log("user", user)
+
+  const role = user?.role || "mesero"; // 👈 por si aún no carga
+
+  // Filtrar según rol
+  const visibleOptions = allOptions.filter((o) => o.roles.includes(role));
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Options</Text>
+      <Text style={styles.title}>Opciones</Text>
 
       <View style={styles.grid}>
-        {options.map((o) => {
+        {visibleOptions.map((o) => {
           const Icon = o.icon;
           return (
             <TouchableOpacity
@@ -36,6 +45,7 @@ export default function DashboardScreen() {
     </View>
   );
 }
+
 
 const styles = StyleSheet.create({
   container: {
