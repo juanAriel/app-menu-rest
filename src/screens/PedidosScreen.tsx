@@ -17,47 +17,47 @@ import {
   doc,
   updateDoc,
 } from "firebase/firestore";
+import { useUser } from "../context/UserContext";
 
 export default function PedidosScreen() {
-  const [pedidos, setPedidos] = useState([]);
-  const [mesas, setMesas] = useState([]);
-  const [menus, setMenus] = useState([]);
+  const [mesas, setMesas] = useState<any[]>([]);
+  const [menus, setMenus] = useState<any[]>([]);
   const [modalVisible, setModalVisible] = useState(false);
   const [mesaSeleccionada, setMesaSeleccionada] = useState("");
-  const [itemsSeleccionados, setItemsSeleccionados] = useState([]);
+  const [itemsSeleccionados, setItemsSeleccionados] = useState<any[]>([]);
+  const [pedidosEspera, setPedidosEspera] = useState<any[]>([]);
+  const [pedidosEntregados, setPedidosEntregados] = useState<any[]>([]);
+  const { user } = useUser();
 
   useEffect(() => {
-    cargarDatos();
+    cargarPedidos();
+    cargarMesas();
+    cargarMenus();
   }, []);
 
-  const cargarDatos = async () => {
-    const dataPedidos = await getDocs(collection(db, "pedidos"));
-    const listaPedidos = dataPedidos.docs
-      .map((doc) => ({ id: doc.id, ...doc.data() }))
-      .filter((p) => p.estado === "en espera");
-    setPedidos(listaPedidos);
-
-    const dataMesas = await getDocs(collection(db, "mesas"));
-    const mesasDisponibles = dataMesas.docs
-      .map((doc) => ({ id: doc.id, ...doc.data() }))
-      .filter((m) => !listaPedidos.some((p) => p.numeroMesa === m.numero));
-    setMesas(mesasDisponibles);
-
-    const dataMenus = await getDocs(collection(db, "menus"));
-    const menusDisponibles = dataMenus.docs
-      .map((doc) => ({ id: doc.id, ...doc.data() }))
-      .filter((m) => m.disponible === "si" || m.disponible === true);
-    setMenus(menusDisponibles);
+  const cargarPedidos = async () => {
+    const snapshot = await getDocs(collection(db, "pedidos"));
+    const todos = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    setPedidosEspera(todos.filter((p) => p.estado === "en espera"));
+    setPedidosEntregados(todos.filter((p) => p.estado === "entregado"));
   };
 
-  const toggleCantidad = (menuId, delta) => {
+  const cargarMesas = async () => {
+    const snapshot = await getDocs(collection(db, "mesas"));
+    setMesas(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
+  };
+
+  const cargarMenus = async () => {
+    const snapshot = await getDocs(collection(db, "menus"));
+    setMenus(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
+  };
+
+  const toggleCantidad = (menuId: string, delta: number) => {
     setItemsSeleccionados((prev) => {
       const existente = prev.find((item) => item.id === menuId);
       if (existente) {
         const nuevaCantidad = Math.max(0, existente.cantidad + delta);
-        if (nuevaCantidad === 0) {
-          return prev.filter((i) => i.id !== menuId);
-        }
+        if (nuevaCantidad === 0) return prev.filter((i) => i.id !== menuId);
         return prev.map((i) =>
           i.id === menuId ? { ...i, cantidad: nuevaCantidad } : i
         );
@@ -83,12 +83,12 @@ export default function PedidosScreen() {
         return;
       }
 
-      let total = itemsSeleccionados.reduce(
+      const total = itemsSeleccionados.reduce(
         (acc, i) => acc + i.precio * i.cantidad,
         0
       );
 
-      const pedidoRef = await addDoc(collection(db, "pedidos"), {
+      await addDoc(collection(db, "pedidos"), {
         numeroMesa: mesaSeleccionada,
         fechaHora: new Date().toISOString(),
         estado: "en espera",
@@ -100,40 +100,62 @@ export default function PedidosScreen() {
       setModalVisible(false);
       setItemsSeleccionados([]);
       setMesaSeleccionada("");
-      cargarDatos();
+      cargarPedidos();
     } catch (error) {
       console.error(error);
       Alert.alert("Error", "No se pudo registrar el pedido");
     }
   };
 
-  const marcarEntregado = async (pedidoId) => {
+  const marcarEntregado = async (pedidoId: string) => {
     try {
       await updateDoc(doc(db, "pedidos", pedidoId), { estado: "entregado" });
       Alert.alert("Actualizado", "Pedido marcado como entregado");
-      cargarDatos();
+      cargarPedidos();
     } catch (error) {
       console.error(error);
       Alert.alert("Error", "No se pudo actualizar el pedido");
     }
   };
+  const generarReporte = async () => {
+    const pedidosSnapshot = await getDocs(collection(db, "pedidos"));
+    const pedidosHoy = pedidosSnapshot.docs
+      .map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      }))
+      .filter((p: any) => p.estado === "entregado");
+
+    const totalVentas = pedidosHoy.reduce(
+      (acc: number, p: any) => acc + (p.total || 0),
+      0
+    );
+
+    Alert.alert(
+      "Reporte del día",
+      `Pedidos entregados: ${
+        pedidosHoy.length
+      }\nTotal vendido: $${totalVentas.toFixed(2)}`
+    );
+  };
+
+  const mesasOcupadas = pedidosEspera.map((p) => p.numeroMesa);
+  const mesasDisponibles = mesas.filter(
+    (m) => !mesasOcupadas.includes(m.numero)
+  );
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Pedidos en espera</Text>
+      <Text style={styles.title}>Pedidos</Text>
 
       <ScrollView style={{ marginTop: 20 }}>
-        {pedidos.length === 0 ? (
-          <Text style={{ textAlign: "center", color: "#777" }}>
-            No hay pedidos pendientes
-          </Text>
+        <Text style={styles.sectionTitle}>Pedidos en espera</Text>
+
+        {pedidosEspera.length === 0 ? (
+          <Text style={styles.emptyText}>No hay pedidos pendientes</Text>
         ) : (
-          pedidos.map((pedido) => (
-            <TouchableOpacity
-              key={pedido.id}
-              style={styles.card}
-              onPress={() => marcarEntregado(pedido.id)}
-            >
+          pedidosEspera.map((pedido) => (
+            <View key={pedido.id} style={styles.card}>
               <View style={styles.cardHeader}>
                 <Text style={styles.mesa}>Mesa: {pedido.numeroMesa}</Text>
                 <Text style={styles.estado}>{pedido.estado}</Text>
@@ -144,8 +166,39 @@ export default function PedidosScreen() {
                 </Text>
               ))}
               <Text style={styles.total}>Total: ${pedido.total}</Text>
-            </TouchableOpacity>
+
+              {user?.role === "cajero" && pedido.estado === "en espera" && (
+                <TouchableOpacity
+                  style={styles.entregarBtn}
+                  onPress={() => marcarEntregado(pedido.id)}
+                >
+                  <Text style={styles.entregarText}>Marcar entregado</Text>
+                </TouchableOpacity>
+              )}
+            </View>
           ))
+        )}
+
+        <Text style={styles.sectionTitle}>Pedidos entregados</Text>
+
+        {pedidosEntregados.length === 0 ? (
+          <Text style={styles.emptyText}>No hay pedidos entregados</Text>
+        ) : (
+          pedidosEntregados.map((pedido) => (
+            <View key={pedido.id} style={styles.card}>
+              <Text style={styles.mesa}>Mesa: {pedido.numeroMesa}</Text>
+              <Text style={styles.total}>Total: ${pedido.total}</Text>
+            </View>
+          ))
+        )}
+
+        {user?.role === "cajero" && pedidosEntregados.length > 0 && (
+          <TouchableOpacity
+            style={styles.reportButton}
+            onPress={generarReporte}
+          >
+            <Text style={styles.reportText}>Generar Reporte Diario</Text>
+          </TouchableOpacity>
         )}
       </ScrollView>
 
@@ -166,7 +219,7 @@ export default function PedidosScreen() {
             style={styles.input}
           >
             <Picker.Item label="Seleccione una mesa" value="" />
-            {mesas.map((m) => (
+            {mesasDisponibles.map((m) => (
               <Picker.Item
                 key={m.id}
                 label={`Mesa ${m.numero} (${m.categoria})`}
@@ -215,7 +268,11 @@ export default function PedidosScreen() {
 
           <TouchableOpacity
             style={styles.cancelButton}
-            onPress={() => setModalVisible(false)}
+            onPress={() => {
+              setModalVisible(false);
+              setItemsSeleccionados([]);
+              setMesaSeleccionada("");
+            }}
           >
             <Text style={styles.cancelButtonText}>CANCELAR</Text>
           </TouchableOpacity>
@@ -233,6 +290,14 @@ const styles = StyleSheet.create({
     color: "#FF7A00",
     textAlign: "center",
   },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: "bold",
+    color: "#FF7A00",
+    marginTop: 20,
+    marginBottom: 10,
+  },
+  emptyText: { textAlign: "center", color: "#777", marginBottom: 10 },
   card: {
     backgroundColor: "#fff",
     borderRadius: 12,
@@ -257,6 +322,22 @@ const styles = StyleSheet.create({
     marginTop: 6,
     color: "#000",
   },
+  entregarBtn: {
+    backgroundColor: "#28a745",
+    padding: 8,
+    borderRadius: 6,
+    marginTop: 10,
+    alignItems: "center",
+  },
+  entregarText: { color: "#fff", fontWeight: "bold" },
+  reportButton: {
+    backgroundColor: "#007BFF",
+    padding: 12,
+    borderRadius: 8,
+    marginVertical: 20,
+    alignItems: "center",
+  },
+  reportText: { color: "#fff", fontWeight: "bold", fontSize: 16 },
   addButton: {
     backgroundColor: "#FF7A00",
     padding: 15,

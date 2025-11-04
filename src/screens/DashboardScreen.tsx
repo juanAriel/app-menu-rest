@@ -8,8 +8,8 @@ const allOptions = [
   { name: "Usuarios", route: "Usuarios", icon: User, color: "#FFA726", roles: ["admin"] },
   { name: "Menús", route: "MenuCliente", icon: Utensils, color: "#FB8C00", roles: ["admin"] },
   { name: "Mesas", route: "Mesas", icon: Table, color: "#F57C00", roles: ["admin"] },
-  { name: "Pedidos", route: "Pedidos", icon: ClipboardList, color: "#EF6C00", roles: ["admin", "mesero"] },
-  { name: "QR menu", route: "QR", icon: QrCode, color: "#E65100", roles: ["admin", "mesero"] },
+  { name: "Pedidos", route: "Pedidos", icon: ClipboardList, color: "#EF6C00", roles: ["admin", "mesero", "cajero"] },
+  { name: "QR menu", route: "QR", icon: QrCode, color: "#E65100", roles: ["admin", "mesero", "cajero"] },
 ];
 
 export default function DashboardScreen() {
