@@ -16,8 +16,11 @@ import {
   addDoc,
   doc,
   updateDoc,
+  query,
+  where,
 } from "firebase/firestore";
 import { useUser } from "../context/UserContext";
+import GenerarReporte from "../components/GenerarReporte";
 
 export default function PedidosScreen() {
   const [mesas, setMesas] = useState<any[]>([]);
@@ -36,11 +39,22 @@ export default function PedidosScreen() {
   }, []);
 
   const cargarPedidos = async () => {
-    const snapshot = await getDocs(collection(db, "pedidos"));
-    const todos = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-    setPedidosEspera(todos.filter((p) => p.estado === "en espera"));
-    setPedidosEntregados(todos.filter((p) => p.estado === "entregado"));
-  };
+  const hoy = new Date();
+  const inicioDia = new Date(hoy.setHours(0, 0, 0, 0)).toISOString();
+  const finDia = new Date(hoy.setHours(23, 59, 59, 999)).toISOString();
+
+  const q = query(
+    collection(db, "pedidos"),
+    where("fechaHora", ">=", inicioDia),
+    where("fechaHora", "<=", finDia)
+  );
+
+  const snapshot = await getDocs(q);
+  const todos = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+
+  setPedidosEspera(todos.filter((p) => p.estado === "en espera"));
+  setPedidosEntregados(todos.filter((p) => p.estado === "entregado"));
+};
 
   const cargarMesas = async () => {
     const snapshot = await getDocs(collection(db, "mesas"));
@@ -117,27 +131,6 @@ export default function PedidosScreen() {
       Alert.alert("Error", "No se pudo actualizar el pedido");
     }
   };
-  const generarReporte = async () => {
-    const pedidosSnapshot = await getDocs(collection(db, "pedidos"));
-    const pedidosHoy = pedidosSnapshot.docs
-      .map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      }))
-      .filter((p: any) => p.estado === "entregado");
-
-    const totalVentas = pedidosHoy.reduce(
-      (acc: number, p: any) => acc + (p.total || 0),
-      0
-    );
-
-    Alert.alert(
-      "Reporte del día",
-      `Pedidos entregados: ${
-        pedidosHoy.length
-      }\nTotal vendido: $${totalVentas.toFixed(2)}`
-    );
-  };
 
   const mesasOcupadas = pedidosEspera.map((p) => p.numeroMesa);
   const mesasDisponibles = mesas.filter(
@@ -193,13 +186,9 @@ export default function PedidosScreen() {
         )}
 
         {user?.role === "cajero" && pedidosEntregados.length > 0 && (
-          <TouchableOpacity
-            style={styles.reportButton}
-            onPress={generarReporte}
-          >
-            <Text style={styles.reportText}>Generar Reporte Diario</Text>
-          </TouchableOpacity>
-        )}
+  <GenerarReporte style={styles.reportButton} />
+)}
+
       </ScrollView>
 
       <TouchableOpacity
